@@ -1,0 +1,2047 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COMIC BOX MM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a30;
+      --card-2: #18223e;
+      --text: #eef2ff;
+      --muted: #a6b4db;
+      --accent: #3b82f6;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --adult: #ec4899;
+      --border: rgba(255, 255, 255, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 16, 32, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-logo-img {
+      height: 36px;
+      width: auto;
+      max-width: 140px;
+      object-fit: contain;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: transform 0.12s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+    }
+
+    .btn:hover:not(:disabled) { filter: brightness(1.1); }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-success { background: var(--accent-2); border-color: var(--accent-2); color: #051b0c; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-warn { background: var(--warn); border-color: var(--warn); color: #1c1202; }
+    .btn-active { outline: 2px solid #93c5fd; background: #1e2d52; }
+
+    .field-input {
+      width: 100%;
+      background: #131c36;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      min-height: 42px;
+    }
+
+    .field-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+    }
+
+    select.field-input option { background: #131c36; color: #f8fafc; }
+
+    .pill {
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      transition: 0.15s ease;
+    }
+
+    .pill.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+    .pill.adult-pill.active { background: var(--adult); border-color: var(--adult); color: #fff; }
+
+    .panel-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .comic-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .comic-card:hover { border-color: rgba(59, 130, 246, 0.5); }
+
+    .cover-box {
+      height: 185px;
+      background: #1a2647;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .cover-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .badge-free { background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-paid { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-adult { background: rgba(236, 72, 153, 0.22); color: #f9a8d4; border: 1px solid rgba(236, 72, 153, 0.45); }
+    .badge-genre { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+
+    .list-row {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .manhwa-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 120;
+      background: #05070f;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    .manhwa-progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      z-index: 140;
+      background: rgba(255, 255, 255, 0.1);
+      pointer-events: none;
+    }
+
+    .manhwa-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3b82f6, #22c55e);
+      transition: width 0.08s linear;
+    }
+
+    .manhwa-hud-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      z-index: 135;
+      background: rgba(9, 13, 26, 0.92);
+      backdrop-filter: blur(12px);
+      border-color: rgba(255, 255, 255, 0.14);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .manhwa-hud-top { top: 3px; border-bottom-width: 1px; border-bottom-style: solid; padding: 10px 14px; }
+    .manhwa-hud-bottom { bottom: 0; border-top-width: 1px; border-top-style: solid; padding: 10px 14px; }
+    .manhwa-hud-hidden-top { opacity: 0; transform: translateY(-100%); pointer-events: none; }
+    .manhwa-hud-hidden-bottom { opacity: 0; transform: translateY(100%); pointer-events: none; }
+
+    .manhwa-strip {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0;
+      line-height: 0;
+      font-size: 0;
+      min-height: 100dvh;
+      cursor: pointer;
+    }
+
+    .manhwa-strip img {
+      width: 100%;
+      height: auto;
+      display: block;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: #090d1a;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .pin-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(5, 8, 18, 0.82);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .toast-msg {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      left: 18px;
+      max-width: 420px;
+      margin-left: auto;
+      z-index: 160;
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #475569;
+      padding: 12px 16px;
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      display: none;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+    <div
+      id="brand-logo"
+      class="font-extrabold text-lg tracking-wide text-white cursor-pointer inline-flex items-center gap-2"
+      onclick="setView('home')"
+    >
+      COMIC BOX <span class="text-[#3b82f6]">MM</span>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <button id="nav-home" class="btn btn-active" onclick="setView('home')">Home</button>
+      <button id="nav-pay" class="btn" onclick="setView('payment')">ငွေပေးချေရန် / ပြေစာပို့</button>
+      <button id="nav-admin" class="btn" onclick="setView('admin')">Admin Panel</button>
+      <select
+        id="active-user-select"
+        class="field-input !w-auto max-w-[235px] !py-1.5 !px-2.5 text-xs sm:text-sm"
+        onchange="switchUser(this.value)"
+        title="Member Account"
+      ></select>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-4">
+    <!-- 1. HOME VIEW -->
+    <section id="view-home">
+      <div class="rounded-2xl p-5 mb-4 border border-white/15 bg-gradient-to-br from-[#162242] to-[#10182e]">
+        <h1 class="text-xl sm:text-2xl font-extrabold m-0 mb-1.5 text-white">COMIC BOX MM</h1>
+        <p class="text-sm text-[#a6b4db] m-0">
+          Free နဲ့ Paid Comic များ ခွဲခြားဖတ်ရှုနိုင်ပြီး Paid Comic များတွင် 18+ ကို ဦးစားပေးထားသည့် Genre အစုံဖြင့် ရှာဖွေဖတ်ရှုနိုင်ပါသည်။ ၁ လ ၃,၀၀၀ မှ ၁ နှစ် ၂၅,၀၀၀ အထိ Plan များ ရွေးချယ်နိုင်ပါသည်။
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3.5">
+        <input
+          type="search"
+          id="search-input"
+          class="field-input"
+          placeholder="Comic / Manga နာမည် ရှာရန်..."
+          oninput="renderHome()"
+        />
+        <select id="access-filter" class="field-input" onchange="renderHome()">
+          <option value="ALL">အားလုံး (Free + Paid)</option>
+          <option value="FREE">Free Comic များသာ</option>
+          <option value="PAID">Paid Comic များသာ</option>
+        </select>
+        <select id="genre-filter" class="field-input" onchange="renderHome()"></select>
+      </div>
+
+      <div class="flex gap-2 flex-wrap mb-4" id="quick-pills"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" id="comic-grid"></div>
+    </section>
+
+    <!-- 2. COMIC DETAIL VIEW -->
+    <section id="view-comic" class="hidden">
+      <button class="btn mb-3" onclick="setView('home')">← Home သို့ ပြန်သွားရန်</button>
+      <div id="comic-detail-box" class="panel-box"></div>
+    </section>
+
+    <!-- 3. PAYMENT & SLIP UPLOAD VIEW -->
+    <section id="view-payment" class="hidden">
+      <div class="panel-box">
+        <h2 class="text-lg font-bold m-0 mb-3">သက်တမ်း Plan ဈေးနှုန်းများ</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 mb-5" id="plans-display"></div>
+
+        <h3 class="text-base font-bold m-0 mb-1">Payment Accounts (KPay / WavePay / AYA Pay)</h3>
+        <p class="text-xs text-[#a6b4db] mb-3">
+          ငွေလွှဲပြီးနောက် ပြေစာ / Screenshot ပုံကို အောက်တွင် တင်ပို့ပါ။ Admin မှ စစ်ဆေးအတည်ပြုပြီးပါက Paid Comic များ ဖတ်ရှုခွင့် ရရှိပါမည်။
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="payment-methods-display"></div>
+      </div>
+
+      <div class="panel-box">
+        <h3 class="text-base font-bold m-0 mb-3">ပြေစာ / Screenshot ပို့ရန်</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">ပေးပို့သူ Member / Username</label>
+            <input type="text" id="slip-user" class="field-input" placeholder="ဥပမာ - member01" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">သက်တမ်း Plan ရွေးချယ်ရန်</label>
+            <select id="slip-plan" class="field-input" onchange="applyPlanAmount()"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Payment Wallet ရွေးချယ်ရန်</label>
+            <select id="slip-method" class="field-input">
+              <option value="KPay">KPay</option>
+              <option value="WavePay">WavePay</option>
+              <option value="AYA Pay">AYA Pay</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">ငွေပမာဏ (MMK)</label>
+            <input type="number" id="slip-amount" class="field-input" placeholder="ဥပမာ - 3000" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-[#a6b4db] mb-1">Transaction နောက်ဆုံးဂဏန်း / မှတ်ချက်</label>
+            <input type="text" id="slip-note" class="field-input" placeholder="ဥပမာ - ပြေစာ နောက်ဆုံး 6 လုံး" />
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <label class="block text-xs text-[#a6b4db] mb-1">ပြေစာ / Screenshot ပုံ ရွေးချယ်ရန်</label>
+          <input type="file" id="slip-file" accept="image/*" class="field-input" onchange="previewSlip(event)" />
+          <img
+            id="slip-preview-img"
+            class="max-w-[220px] max-h-[260px] rounded-xl border border-white/15 mt-2 hidden object-cover"
+            alt="Slip preview"
+          />
+        </div>
+
+        <div class="mt-4">
+          <button class="btn btn-primary" onclick="submitPaymentSlip()">ပြေစာ ပို့မည်</button>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <h3 class="text-base font-bold m-0 mb-3">ကျွန်ုပ်၏ ပြေစာမှတ်တမ်းများ</h3>
+        <div id="my-slips-list"></div>
+      </div>
+    </section>
+
+    <!-- 4. ADMIN PANEL VIEW -->
+    <section id="view-admin" class="hidden">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-4">
+        <div class="flex gap-2 flex-wrap">
+          <button class="pill active" id="tab-slips" onclick="setAdminTab('slips')">ပြေစာစစ်ရန် (Approvals)</button>
+          <button class="pill" id="tab-payset" onclick="setAdminTab('payset')">Logo & Plan Settings</button>
+          <button class="pill" id="tab-comics" onclick="setAdminTab('comics')">Post / Chapter တင်ရန်</button>
+        </div>
+        <button type="button" class="btn text-xs" onclick="lockAdminSession()">Admin Lock ချရန်</button>
+      </div>
+
+      <!-- ADMIN TAB 1: PAYMENT SLIP APPROVALS -->
+      <div id="admin-tab-slips" class="panel-box">
+        <h2 class="text-lg font-bold m-0 mb-1">ပို့ထားသော ပြေစာ / Screenshot များ စစ်ဆေးရန်</h2>
+        <p class="text-xs text-[#a6b4db] mb-3">
+          ပြေစာပုံကို ကြည့်ပြီး မှန်ကန်ပါက <b>Approve</b> နှိပ်ပါ၊ မမှန်ကန်ပါက <b>Reject</b> နှိပ်ပါ။
+        </p>
+        <div id="admin-slips-list"></div>
+      </div>
+
+      <!-- ADMIN TAB 2: LOGO, PLAN & PAYMENT SETTINGS -->
+      <div id="admin-tab-payset" class="panel-box hidden">
+        <h2 class="text-lg font-bold m-0 mb-3">Brand Logo ပြင်ဆင်ရန်</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Logo စာသား</label>
+            <input type="text" id="set-logo-text" class="field-input" placeholder="COMIC BOX MM" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Logo ပုံ ဖုန်းထဲမှ ရွေးတင်ရန်</label>
+            <input type="file" id="set-logo-file" accept="image/*" class="field-input" onchange="handleLogoFile(event)" />
+            <div class="mt-2 flex items-center gap-2 flex-wrap">
+              <img id="set-logo-preview" class="max-h-14 rounded-lg border border-white/15 hidden" alt="Logo preview" />
+              <button type="button" class="btn text-xs" onclick="clearLogoImage()">Logo ပုံ ဖျက်မည်</button>
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-white/15 my-4" />
+
+        <h2 class="text-lg font-bold m-0 mb-3">Plan ဈေးနှုန်းများ သတ်မှတ်ရန် (MMK)</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">၁ လစာ (၃၀ ရက်)</label>
+            <input type="number" id="set-p-1m" class="field-input" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">၂ လစာ (၆၀ ရက်)</label>
+            <input type="number" id="set-p-2m" class="field-input" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">၃ လစာ (၉၀ ရက်)</label>
+            <input type="number" id="set-p-3m" class="field-input" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">၆ လစာ (၁၈၀ ရက်)</label>
+            <input type="number" id="set-p-6m" class="field-input" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">၁ နှစ်စာ (၃၆၅ ရက်)</label>
+            <input type="number" id="set-p-1y" class="field-input" />
+          </div>
+        </div>
+
+        <h2 class="text-lg font-bold m-0 mb-3">Payment Settings (KPay / WavePay / AYA Pay)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-3 rounded-xl bg-[#18223e] border border-white/10">
+            <div class="font-bold text-sm text-[#fcd34d] mb-2">KPay Account</div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Account Name</label>
+            <input type="text" id="set-kpay-name" class="field-input mb-2" />
+            <label class="block text-xs text-[#a6b4db] mb-1">Phone Number</label>
+            <input type="text" id="set-kpay-phone" class="field-input mb-2" />
+            <label class="block text-xs text-[#a6b4db] mb-1">Note</label>
+            <input type="text" id="set-kpay-note" class="field-input" />
+          </div>
+          <div class="p-3 rounded-xl bg-[#18223e] border border-white/10">
+            <div class="font-bold text-sm text-[#fcd34d] mb-2">WavePay Account</div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Account Name</label>
+            <input type="text" id="set-wave-name" class="field-input mb-2" />
+            <label class="block text-xs text-[#a6b4db] mb-1">Phone Number</label>
+            <input type="text" id="set-wave-phone" class="field-input mb-2" />
+            <label class="block text-xs text-[#a6b4db] mb-1">Note</label>
+            <input type="text" id="set-wave-note" class="field-input" />
+          </div>
+          <div class="p-3 rounded-xl bg-[#18223e] border border-white/10">
+            <div class="font-bold text-sm text-[#fcd34d] mb-2">AYA Pay Account</div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Account Name</label>
+            <input type="text" id="set-aya-name" class="field-input mb-2" />
+            <label class="block text-xs text-[#a6b4db] mb-1">Phone Number</label>
+            <input type="text" id="set-aya-phone" class="field-input mb-2" />
+            <label class="block text-xs text-[#a6b4db] mb-1">Note</label>
+            <input type="text" id="set-aya-note" class="field-input" />
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <button class="btn btn-success" onclick="savePaymentSettings()">Settings အားလုံး သိမ်းမည်</button>
+        </div>
+
+        <hr class="border-white/15 my-5" />
+
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+          <div>
+            <h2 class="text-lg font-bold m-0">Genre များ ကိုယ့်အကြိုက် ပြင်ဆင်ရန်</h2>
+            <p class="text-xs text-[#a6b4db] m-0 mt-0.5">Genre အသစ်ထည့်ခြင်း၊ နာမည်ပြင်ခြင်း၊ ဖျက်ခြင်းများ ပြုလုပ်နိုင်ပါသည်။</p>
+          </div>
+          <button type="button" class="btn text-xs" onclick="resetGenresToDefault()">မူလ Genre များ ပြန်ထားမည်</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs text-[#a6b4db] mb-1">Genre အသစ် နာမည်</label>
+            <input
+              type="text"
+              id="new-genre-input"
+              class="field-input"
+              placeholder="ဥပမာ - Webtoon, Thriller, Isekai, 18+..."
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomGenre();}"
+            />
+          </div>
+          <div class="flex items-end">
+            <button type="button" class="btn btn-primary w-full" onclick="addCustomGenre()">+ Genre ထည့်မည်</button>
+          </div>
+        </div>
+
+        <div id="admin-genres-list"></div>
+      </div>
+
+      <!-- ADMIN TAB 3: POST / COMIC & CHAPTER UPLOAD -->
+      <div id="admin-tab-comics" class="panel-box hidden">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+          <h2 class="text-lg font-bold m-0">(၁) Title & Cover ပုံ တင်ရန်</h2>
+          <span class="badge badge-free">Supabase Cloud Storage</span>
+        </div>
+
+        <input type="hidden" id="edit-comic-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Comic Title နာမည်</label>
+            <input type="text" id="c-title" class="field-input" placeholder="ဥပမာ - Midnight Desire" />
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Free / Paid</label>
+            <select id="c-access" class="field-input">
+              <option value="FREE">FREE</option>
+              <option value="PAID">PAID</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Genre (18+ ဦးစားပေး)</label>
+            <select id="c-genre" class="field-input"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">Title ပုံ (Cover Image)</label>
+            <input type="file" id="c-cover-file" accept="image/*" class="field-input" onchange="handleCoverFile(event)" />
+            <img id="c-cover-preview" class="max-h-24 rounded-lg border border-white/15 mt-2 hidden object-cover" alt="Cover preview" />
+          </div>
+        </div>
+
+        <div class="mt-3 flex gap-2 flex-wrap">
+          <button class="btn btn-primary" onclick="saveComic()">Title သိမ်းမည်</button>
+          <button class="btn" onclick="resetComicForm()">ရှင်းမည်</button>
+          <button class="btn" onclick="setView('home')">Post များ ကြည့်ရန် (Home)</button>
+        </div>
+
+        <hr class="border-white/15 my-5" />
+
+        <h3 class="text-base font-bold m-0 mb-3">(၂) Chapter ပုံတင်ရန်</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label class="block text-xs text-[#a6b4db] m-0">Comic ရွေးရန်</label>
+              <button type="button" class="btn !py-1 !px-2 !min-h-0 text-xs" onclick="refreshChapterComicSelector(true)">ပြန်ညှိရန်</button>
+            </div>
+            <select id="ch-comic-select" class="field-input" onchange="onChapterComicChange()"></select>
+            <div id="ch-comic-count-hint" class="text-[11px] text-[#a6b4db] mt-1"></div>
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">တင်မည့် ပုံစံ</label>
+            <select id="ch-mode" class="field-input" onchange="onChapterModeChange()">
+              <option value="NEW" selected>Chapter အသစ်အဖြစ် တင်မည်</option>
+              <option value="APPEND">ရှိပြီးသား Chapter ထဲ ပုံထပ်ပေါင်းမည်</option>
+            </select>
+          </div>
+          <div id="ch-new-title-wrap">
+            <label class="block text-xs text-[#a6b4db] mb-1">Chapter နာမည် အသစ်</label>
+            <input type="text" id="ch-title" class="field-input" placeholder="ဥပမာ - Chapter 2" />
+          </div>
+          <div id="ch-target-wrap" class="hidden">
+            <label class="block text-xs text-[#a6b4db] mb-1">ပုံထပ်ပေါင်းမည့် Chapter ရွေးရန်</label>
+            <select id="ch-target-select" class="field-input"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-[#a6b4db] mb-1">ဖုန်းထဲမှ Chapter ပုံများ ရွေးရန်</label>
+            <input type="file" id="ch-files" accept="image/*" multiple class="field-input" onchange="handleChapterFiles(event)" />
+            <div id="ch-files-status" class="text-xs text-[#a6b4db] mt-1">ရွေးထားသော ပုံ: 0 ပုံ</div>
+          </div>
+        </div>
+
+        <div class="mt-3 flex items-center gap-3 flex-wrap">
+          <button class="btn btn-success" id="btn-add-chapter" onclick="addChapter()">Chapter အသစ် တင်မည်</button>
+          <span id="ch-mode-badge" class="badge badge-free">Mode: Chapter အသစ် (NEW)</span>
+          <span id="ch-next-hint" class="text-xs text-[#86efac]"></span>
+        </div>
+
+        <div id="admin-chapters-list" class="mt-4"></div>
+
+        <hr class="border-white/15 my-5" />
+        <h3 class="text-base font-bold m-0 mb-3">တင်ထားသော Comic စာရင်း</h3>
+        <div id="admin-comics-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ADMIN PIN MODAL -->
+  <div id="admin-pin-modal" class="pin-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Admin PIN Lock">
+    <div class="panel-box !mb-0 w-full max-w-sm">
+      <h3 class="text-base font-bold m-0 mb-1">Admin PIN ထည့်သွင်းပါ</h3>
+      <p class="text-xs text-[#a6b4db] mb-3">Admin Panel ထဲ ဝင်ရန် PIN ရိုက်ထည့်ပါ။</p>
+      <input
+        type="password"
+        id="admin-pin-input"
+        class="field-input mb-3"
+        placeholder="PIN ရိုက်ထည့်ပါ"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();verifyAdminPin();}"
+      />
+      <div class="flex gap-2 justify-end">
+        <button type="button" class="btn" onclick="cancelAdminPinModal()">မလုပ်တော့ပါ</button>
+        <button type="button" class="btn btn-primary" onclick="verifyAdminPin()">အတည်ပြုမည်</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN MANHWA / WEBTOON READER OVERLAY -->
+  <div id="manhwa-reader-overlay" class="manhwa-overlay hidden" role="dialog" aria-modal="true" aria-label="Manhwa Fullscreen Reader">
+    <div class="manhwa-progress-track">
+      <div id="manhwa-progress-fill" class="manhwa-progress-fill"></div>
+    </div>
+
+    <div id="manhwa-hud-top" class="manhwa-hud-bar manhwa-hud-top flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <button type="button" class="btn !py-1.5 !px-3 !min-h-0 text-xs sm:text-sm shrink-0" onclick="closeManhwaReader(event)">← ထွက်ရန်</button>
+        <div class="min-w-0">
+          <div id="manhwa-comic-title" class="text-xs sm:text-sm font-bold text-white truncate"></div>
+          <div id="manhwa-chapter-meta" class="text-[11px] text-[#a6b4db] truncate"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="manhwa-scroll-percent" class="text-xs font-bold text-[#93c5fd] px-2 py-1 rounded-lg bg-white/5">0%</span>
+        <button
+          type="button"
+          id="manhwa-fullscreen-btn"
+          class="btn !py-1.5 !px-2.5 !min-h-0 text-xs"
+          onclick="toggleManhwaFullscreen(event)"
+          title="Fullscreen"
+        >⛶ Fullscreen</button>
+      </div>
+    </div>
+
+    <div id="manhwa-strip" class="manhwa-strip" onclick="handleManhwaStripTap(event)"></div>
+
+    <div id="manhwa-hud-bottom" class="manhwa-hud-bar manhwa-hud-bottom flex items-center justify-between gap-2 flex-wrap">
+      <button type="button" id="manhwa-prev-btn" class="btn !py-2 !px-3 !min-h-0 text-xs sm:text-sm">← ရှေ့ Chapter</button>
+      <select id="manhwa-chapter-select" class="field-input !w-auto min-w-[155px] max-w-[230px] !py-1.5 !px-2.5 !min-h-0 text-xs sm:text-sm"></select>
+      <button type="button" id="manhwa-next-btn" class="btn btn-primary !py-2 !px-3 !min-h-0 text-xs sm:text-sm">နောက် Chapter →</button>
+    </div>
+  </div>
+
+  <div class="toast-msg" id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // SUPABASE & ADMIN PIN CONFIGURATION
+    // Supabase Dashboard -> Settings -> API Keys ထဲမှ Publishable / anon key ကို ထည့်ပါ
+    // =========================================================================
+    const SUPABASE_URL = "https://mvpafvdjuvzvrdvhkazo.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "PASTE_YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY_HERE";
+    const STORAGE_BUCKET = "comic-images";
+    const VALID_ADMIN_PINS = ["2792", "279202"];
+
+    let supabaseClient = null;
+    let isAdminUnlocked = false;
+    let pendingAdminTarget = null;
+
+    function initSupabaseClient() {
+      try {
+        if (
+          window.supabase &&
+          SUPABASE_URL &&
+          SUPABASE_PUBLISHABLE_KEY &&
+          !SUPABASE_PUBLISHABLE_KEY.includes("PASTE_YOUR_")
+        ) {
+          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+        }
+      } catch (err) {
+        supabaseClient = null;
+      }
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = String(dataUrl || "").split(",");
+      if (parts.length < 2) return null;
+      const mimeMatch = parts[0].match(/data:(.*?);base64/);
+      const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+      const binary = atob(parts[1]);
+      const len = binary.length;
+      const arr = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        arr[i] = binary.charCodeAt(i);
+      }
+      return new Blob([arr], { type: mime });
+    }
+
+    async function uploadImageToStorage(imageDataOrUrl, folder = "general") {
+      if (!imageDataOrUrl || typeof imageDataOrUrl !== "string") return "";
+      if (imageDataOrUrl.startsWith("http://") || imageDataOrUrl.startsWith("https://")) {
+        return imageDataOrUrl;
+      }
+      if (!supabaseClient) {
+        return imageDataOrUrl;
+      }
+      const blob = dataUrlToBlob(imageDataOrUrl);
+      if (!blob) return imageDataOrUrl;
+
+      const ext = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
+      const filePath = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+      const { error } = await supabaseClient.storage
+        .from(STORAGE_BUCKET)
+        .upload(filePath, blob, { contentType: blob.type, upsert: false });
+
+      if (error) {
+        return imageDataOrUrl;
+      }
+
+      const { data } = supabaseClient.storage
+        .from(STORAGE_BUCKET)
+        .getPublicUrl(filePath);
+
+      return data?.publicUrl || imageDataOrUrl;
+    }
+
+    function isUuid(str) {
+      return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(str || ""));
+    }
+
+    async function syncComicToSupabase(comic) {
+      if (!supabaseClient || !comic) return;
+      try {
+        let coverUrl = comic.cover || "";
+        if (coverUrl && coverUrl.startsWith("data:")) {
+          coverUrl = await uploadImageToStorage(coverUrl, "covers");
+          comic.cover = coverUrl;
+        }
+
+        const payload = {
+          title: comic.title,
+          description: JSON.stringify({
+            access: comic.access,
+            genre: comic.genre,
+            price: comic.price || 3000,
+            desc: comic.desc || ""
+          }),
+          cover_url: coverUrl,
+          status: comic.access || "FREE"
+        };
+        if (isUuid(comic.id)) {
+          payload.id = comic.id;
+        }
+
+        const { data: savedComic, error: comicErr } = await supabaseClient
+          .from("comics")
+          .upsert(payload, { onConflict: isUuid(comic.id) ? "id" : undefined })
+          .select()
+          .single();
+
+        if (comicErr || !savedComic) return;
+        comic.id = savedComic.id;
+
+        for (let i = 0; i < (comic.chapters || []).length; i++) {
+          const ch = comic.chapters[i];
+          const uploadedPages = [];
+          for (const p of (ch.pages || [])) {
+            const u = p.startsWith("data:") ? await uploadImageToStorage(p, `chapters/${comic.id}`) : p;
+            if (u) uploadedPages.push(u);
+          }
+          ch.pages = uploadedPages;
+
+          const chPayload = {
+            comic_id: comic.id,
+            chapter_number: i + 1,
+            title: ch.title || `Chapter ${i + 1}`,
+            pages: uploadedPages
+          };
+          if (isUuid(ch.id)) {
+            chPayload.id = ch.id;
+          }
+
+          const { data: savedCh } = await supabaseClient
+            .from("chapters")
+            .upsert(chPayload, { onConflict: isUuid(ch.id) ? "id" : undefined })
+            .select()
+            .single();
+
+          if (savedCh?.id) {
+            ch.id = savedCh.id;
+          }
+        }
+      } catch (err) {
+        // Keep local state working smoothly if offline or unconfigured
+      }
+    }
+
+    async function loadComicsFromSupabase() {
+      if (!supabaseClient) return null;
+      try {
+        const { data: comicsRows, error: cErr } = await supabaseClient
+          .from("comics")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (cErr || !Array.isArray(comicsRows)) return null;
+
+        const { data: chaptersRows } = await supabaseClient
+          .from("chapters")
+          .select("*")
+          .order("chapter_number", { ascending: true });
+
+        const chByComic = {};
+        for (const row of (chaptersRows || [])) {
+          if (!chByComic[row.comic_id]) chByComic[row.comic_id] = [];
+          chByComic[row.comic_id].push({
+            id: row.id,
+            title: row.title || `Chapter ${row.chapter_number || 1}`,
+            access: "INHERIT",
+            pages: Array.isArray(row.pages) ? row.pages : []
+          });
+        }
+
+        return comicsRows.map(r => {
+          let meta = {};
+          try {
+            meta = r.description && r.description.startsWith("{") ? JSON.parse(r.description) : { desc: r.description || "" };
+          } catch (e) {
+            meta = { desc: r.description || "" };
+          }
+          return {
+            id: r.id,
+            title: r.title,
+            access: meta.access === "PAID" || r.status === "PAID" ? "PAID" : "FREE",
+            genre: meta.genre || "18+",
+            price: Number(meta.price || 3000),
+            cover: r.cover_url || "",
+            desc: meta.desc || "",
+            chapters: chByComic[r.id] || []
+          };
+        });
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function openAdminPinModal(targetTab = null) {
+      pendingAdminTarget = targetTab;
+      const modal = document.getElementById("admin-pin-modal");
+      const input = document.getElementById("admin-pin-input");
+      if (modal) modal.classList.remove("hidden");
+      if (input) {
+        input.value = "";
+        setTimeout(() => input.focus(), 50);
+      }
+    }
+
+    function cancelAdminPinModal() {
+      pendingAdminTarget = null;
+      const modal = document.getElementById("admin-pin-modal");
+      if (modal) modal.classList.add("hidden");
+      if (document.getElementById("view-admin") && !document.getElementById("view-admin").classList.contains("hidden")) {
+        setView("home");
+      }
+    }
+
+    function verifyAdminPin() {
+      const input = document.getElementById("admin-pin-input");
+      const entered = (input?.value || "").trim();
+      if (!VALID_ADMIN_PINS.includes(entered)) {
+        showToast("PIN မှားယွင်းနေပါသည်။ ထပ်စမ်းကြည့်ပါ။");
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+        return;
+      }
+
+      isAdminUnlocked = true;
+      const modal = document.getElementById("admin-pin-modal");
+      if (modal) modal.classList.add("hidden");
+      const nextTab = pendingAdminTarget;
+      pendingAdminTarget = null;
+      showToast("Admin PIN အတည်ပြုပြီးပါပြီ။");
+      setView("admin");
+      if (nextTab) setAdminTab(nextTab);
+    }
+
+    function lockAdminSession() {
+      isAdminUnlocked = false;
+      showToast("Admin Lock ချပြီးပါပြီ။");
+      setView("home");
+    }
+
+    // =========================================================================
+    // EXISTING APPLICATION STATE & LOGIC
+    // =========================================================================
+    const DEFAULT_GENRES = [
+      "18+", "Action", "Romance", "Drama", "Fantasy", "Horror",
+      "Mystery", "Comedy", "Sci-Fi", "BL / GL", "Slice of Life", "Martial Arts"
+    ];
+
+    const PLAN_DEFS = [
+      { key: "M1", label: "၁ လ", days: 30, months: 1, defaultPrice: 3000 },
+      { key: "M2", label: "၂ လ", days: 60, months: 2, defaultPrice: 6000 },
+      { key: "M3", label: "၃ လ", days: 90, months: 3, defaultPrice: 7500 },
+      { key: "M6", label: "၆ လ", days: 180, months: 6, defaultPrice: 15000 },
+      { key: "Y1", label: "၁ နှစ်", days: 365, months: 12, defaultPrice: 25000 }
+    ];
+
+    const DB_NAME = "COMIC_BOX_MM_IDB";
+    const DB_VERSION = 1;
+    const STORE_NAME = "app_store";
+    const STATE_RECORD_KEY = "main_state";
+    const FALLBACK_LS_KEY = "COMIC_BOX_MM_SAFE_FALLBACK_V1";
+
+    const defaultState = {
+      currentUser: "member01",
+      users: {
+        "member01": { username: "member01", paidUnlocked: false, expiresAt: null, planLabel: "" },
+        "vip_user": { username: "vip_user", paidUnlocked: true, expiresAt: Date.now() + 30 * 86400000, planLabel: "၁ လ (3,000 Ks)" }
+      },
+      genres: [...DEFAULT_GENRES],
+      logo: { text: "COMIC BOX MM", image: "" },
+      planPrices: { M1: 3000, M2: 6000, M3: 7500, M6: 15000, Y1: 25000 },
+      paymentSettings: {
+        KPay: { name: "Comic Box MM", phone: "09-770000001", note: "KPay Transfer ပြီးနောက် ပြေစာပုံ ထည့်ပါ" },
+        WavePay: { name: "Comic Box MM", phone: "09-770000002", note: "WavePay Transfer ပြီးနောက် ပြေစာပုံ ထည့်ပါ" },
+        "AYA Pay": { name: "Comic Box MM", phone: "09-770000003", note: "AYA Pay Transfer ပြီးနောက် ပြေစာပုံ ထည့်ပါ" }
+      },
+      paymentSlips: [],
+      comics: [
+        { id: "c1", title: "Midnight Velvet (18+)", access: "PAID", genre: "18+", price: 3000, cover: "", desc: "18+ Paid Series နမူနာ", chapters: [] },
+        { id: "c2", title: "Shadow Blade Chronicle", access: "PAID", genre: "Action", price: 3000, cover: "", desc: "Action Paid Series နမူနာ", chapters: [] },
+        { id: "c3", title: "Morning Tea & Comics", access: "FREE", genre: "Slice of Life", price: 0, cover: "", desc: "အခမဲ့ ဖတ်ရှုနိုင်သော Free Comic", chapters: [] }
+      ],
+      selectedComicId: null,
+      activeChapterId: null,
+      currentSlipDataUrl: ""
+    };
+
+    let state = JSON.parse(JSON.stringify(defaultState));
+    let memoryFallbackState = null;
+    let dbInstance = null;
+    let idbUnavailable = false;
+    let uploadedChapterImages = [];
+    let draftCoverImage = "";
+    let draftLogoImage = "";
+    let isCompressingChapter = false;
+    let manhwaHudVisible = true;
+    let manhwaTouchStartY = null;
+    let manhwaTouchMoved = false;
+
+    function cloneDefaultState() { return JSON.parse(JSON.stringify(defaultState)); }
+    function createUniqueChapterId() { return "ch_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7); }
+
+    function normalizeChapters(list) {
+      if (!Array.isArray(list)) return [];
+      const seenIds = new Set();
+      return list.filter(ch => ch && typeof ch === "object").map((ch, idx) => {
+        let safeId = String(ch.id || "");
+        if (!safeId || seenIds.has(safeId)) safeId = "ch_" + Date.now() + "_" + idx + "_" + Math.random().toString(36).slice(2, 6);
+        seenIds.add(safeId);
+        return {
+          id: safeId,
+          title: String(ch.title || `Chapter ${idx + 1}`),
+          access: ch.access === "FREE" || ch.access === "PAID" ? ch.access : "INHERIT",
+          pages: Array.isArray(ch.pages) ? [...ch.pages.filter(p => typeof p === "string" && p.trim().length > 0)] : []
+        };
+      });
+    }
+
+    function normalizeComics(list) {
+      if (!Array.isArray(list)) return [];
+      return list.filter(item => item && typeof item === "object").map((item, idx) => ({
+        id: String(item.id || ("c_" + idx + "_" + Date.now())),
+        title: String(item.title || `Comic ${idx + 1}`),
+        access: item.access === "PAID" ? "PAID" : "FREE",
+        genre: String(item.genre || "18+"),
+        price: Number(item.price || 3000),
+        cover: typeof item.cover === "string" ? item.cover : "",
+        desc: typeof item.desc === "string" ? item.desc : "",
+        chapters: normalizeChapters(item.chapters)
+      }));
+    }
+
+    function sanitizeStateObject(stored) {
+      const base = cloneDefaultState();
+      if (!stored || typeof stored !== "object") return base;
+      const normalizedComics = normalizeComics(stored.comics);
+      const rawGenres = Array.isArray(stored.genres) ? stored.genres.map(g => String(g || "").trim()).filter(Boolean) : [];
+      const uniqueGenres = rawGenres.length ? Array.from(new Set(rawGenres)) : [...DEFAULT_GENRES];
+
+      return {
+        ...base,
+        ...stored,
+        genres: uniqueGenres,
+        users: { ...base.users, ...(stored.users && typeof stored.users === "object" ? stored.users : {}) },
+        logo: { ...base.logo, ...(stored.logo && typeof stored.logo === "object" ? stored.logo : {}) },
+        planPrices: { ...base.planPrices, ...(stored.planPrices && typeof stored.planPrices === "object" ? stored.planPrices : {}) },
+        paymentSettings: { ...base.paymentSettings, ...(stored.paymentSettings && typeof stored.paymentSettings === "object" ? stored.paymentSettings : {}) },
+        comics: normalizedComics.length ? normalizedComics : base.comics,
+        paymentSlips: Array.isArray(stored.paymentSlips) ? stored.paymentSlips : []
+      };
+    }
+
+    function readFallbackStorage() {
+      if (memoryFallbackState) return sanitizeStateObject(memoryFallbackState);
+      try {
+        if (window.localStorage) {
+          const raw = window.localStorage.getItem(FALLBACK_LS_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            memoryFallbackState = parsed;
+            return sanitizeStateObject(parsed);
+          }
+        }
+      } catch (err) {}
+      return cloneDefaultState();
+    }
+
+    function writeFallbackStorage(targetState) {
+      try { memoryFallbackState = JSON.parse(JSON.stringify(targetState)); } catch (err) { memoryFallbackState = targetState; }
+      try { if (window.localStorage) window.localStorage.setItem(FALLBACK_LS_KEY, JSON.stringify(memoryFallbackState)); return true; } catch (err) { return true; }
+    }
+
+    function openAppDB() {
+      return new Promise((resolve, reject) => {
+        if (idbUnavailable) { reject(new Error("IndexedDB unavailable")); return; }
+        if (dbInstance) { resolve(dbInstance); return; }
+        if (!window.indexedDB) { idbUnavailable = true; reject(new Error("IndexedDB not supported")); return; }
+        try {
+          const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+          };
+          req.onsuccess = (event) => { dbInstance = event.target.result; dbInstance.onclose = () => { dbInstance = null; }; resolve(dbInstance); };
+          req.onerror = (event) => { idbUnavailable = true; reject(event.target.error || new Error("IndexedDB open failed")); };
+          req.onblocked = () => { reject(new Error("IndexedDB blocked")); };
+        } catch (err) { idbUnavailable = true; reject(err); }
+      });
+    }
+
+    async function loadStateFromDB() {
+      try {
+        const db = await openAppDB();
+        const stored = await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const getReq = tx.objectStore(STORE_NAME).get(STATE_RECORD_KEY);
+          getReq.onsuccess = () => resolve(getReq.result || null);
+          getReq.onerror = () => reject(getReq.error);
+          tx.onabort = () => reject(tx.error || new Error("Read aborted"));
+        });
+        if (stored && typeof stored === "object") {
+          const hydrated = sanitizeStateObject(stored);
+          writeFallbackStorage(hydrated);
+          return hydrated;
+        }
+        const fallback = readFallbackStorage();
+        await saveStateToDB(fallback);
+        return fallback;
+      } catch (err) { return readFallbackStorage(); }
+    }
+
+    async function saveStateToDB(targetState = state) {
+      writeFallbackStorage(targetState);
+      if (idbUnavailable) return true;
+      try {
+        const db = await openAppDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          const putReq = tx.objectStore(STORE_NAME).put(targetState, STATE_RECORD_KEY);
+          putReq.onsuccess = () => resolve(true);
+          putReq.onerror = () => reject(putReq.error);
+          tx.onabort = () => reject(tx.error || new Error("Write aborted"));
+        });
+        return true;
+      } catch (err) { return true; }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) { return escapeHtml(str).replace(/'/g, "&#39;"); }
+
+    function getGenresList() {
+      if (!Array.isArray(state.genres)) state.genres = [...DEFAULT_GENRES];
+      const cleaned = state.genres.map(g => String(g || "").trim()).filter(Boolean);
+      state.genres = cleaned.length ? Array.from(new Set(cleaned)) : [...DEFAULT_GENRES];
+      return state.genres;
+    }
+
+    function renderBrandLogo() {
+      const brandEl = document.getElementById("brand-logo");
+      if (!brandEl) return;
+      const logoText = (state.logo?.text || "COMIC BOX MM").trim() || "COMIC BOX MM";
+      const logoImg = state.logo?.image || "";
+      if (logoImg) {
+        brandEl.innerHTML = `<img src="${escapeAttr(logoImg)}" alt="${escapeAttr(logoText)}" class="brand-logo-img" /><span class="text-[#3b82f6]">${escapeHtml(logoText)}</span>`;
+      } else {
+        const parts = logoText.split(/\s+/);
+        if (parts.length > 1) {
+          const last = parts.pop();
+          brandEl.innerHTML = `${escapeHtml(parts.join(" "))} <span class="text-[#3b82f6]">${escapeHtml(last)}</span>`;
+        } else { brandEl.textContent = logoText; }
+      }
+    }
+
+    function getPlanDef(key) { return PLAN_DEFS.find(p => p.key === key) || PLAN_DEFS[0]; }
+    function getPlanPrice(key) { return Number(state.planPrices?.[key] ?? getPlanDef(key).defaultPrice); }
+
+    function isUserPaidActive(user) {
+      if (!user || !user.paidUnlocked) return false;
+      if (!user.expiresAt) return true;
+      return Date.now() <= Number(user.expiresAt);
+    }
+
+    function formatExpiry(ts) { return ts ? new Date(Number(ts)).toLocaleDateString() : ""; }
+
+    function initGenreSelects() {
+      const genres = getGenresList();
+      const genreFilter = document.getElementById("genre-filter");
+      const cGenre = document.getElementById("c-genre");
+      const pills = document.getElementById("quick-pills");
+      if (!genreFilter || !cGenre || !pills) return;
+
+      const prevFilterVal = genreFilter.value || "ALL";
+      const prevFormVal = cGenre.value || genres[0] || "18+";
+
+      genreFilter.innerHTML = `<option value="ALL">Genre အားလုံး (18+ ဦးစားပေး)</option>` + genres.map(g => `<option value="${escapeAttr(g)}">${escapeHtml(g)}</option>`).join("");
+      genreFilter.value = (prevFilterVal === "ALL" || genres.includes(prevFilterVal)) ? prevFilterVal : "ALL";
+
+      cGenre.innerHTML = genres.map(g => `<option value="${escapeAttr(g)}">${escapeHtml(g)}</option>`).join("");
+      cGenre.value = genres.includes(prevFormVal) ? prevFormVal : (genres[0] || "");
+
+      const activeGenre = genreFilter.value;
+      pills.innerHTML =
+        `<span class="pill ${activeGenre === "ALL" ? "active" : ""}" data-genre="ALL" onclick="selectQuickGenre('ALL', this)">အားလုံး</span>` +
+        genres.map((g, idx) => `<span class="pill ${g.toLowerCase().includes("18+") ? "adult-pill" : ""} ${activeGenre === g ? "active" : ""}" data-genre="${escapeAttr(g)}" onclick="selectQuickGenre(this.dataset.genre, this)">${idx === 0 ? "★ " : ""}${escapeHtml(g)}</span>`).join("");
+    }
+
+    function selectQuickGenre(genre, el) {
+      document.querySelectorAll("#quick-pills .pill").forEach(p => p.classList.remove("active"));
+      if (el) el.classList.add("active");
+      const filterEl = document.getElementById("genre-filter");
+      if (filterEl) filterEl.value = genre;
+      renderHome();
+    }
+
+    function renderAdminGenres() {
+      const box = document.getElementById("admin-genres-list");
+      if (!box) return;
+      const genres = getGenresList();
+      box.innerHTML = genres.map((g, idx) => `
+        <div class="list-row items-center">
+          <div class="flex items-center gap-2 flex-wrap"><span class="badge badge-genre">#${idx + 1}</span><b class="text-white">${escapeHtml(g)}</b></div>
+          <div class="flex gap-2 flex-wrap">
+            <button type="button" class="btn text-xs" onclick="renameCustomGenre(${idx})">နာမည်ပြင်ရန်</button>
+            <button type="button" class="btn btn-danger text-xs" onclick="deleteCustomGenre(${idx})">ဖျက်ရန်</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function addCustomGenre() {
+      const input = document.getElementById("new-genre-input");
+      const name = (input?.value || "").trim();
+      if (!name) { showToast("ထည့်လိုသော Genre နာမည် ရိုက်ထည့်ပါ။"); return; }
+      const genres = getGenresList();
+      if (genres.some(g => g.toLowerCase() === name.toLowerCase())) { showToast("ဤ Genre နာမည် ရှိပြီးသား ဖြစ်ပါသည်။"); return; }
+      state.genres = [...genres, name];
+      await saveStateToDB();
+      if (input) input.value = "";
+      initGenreSelects(); renderAdminGenres(); renderHome();
+      showToast(`"${name}" Genre ထည့်ပြီးပါပြီ။`);
+    }
+
+    async function renameCustomGenre(index) {
+      const genres = getGenresList();
+      const oldName = genres[index];
+      if (!oldName) return;
+      const updatedRaw = window.prompt("Genre နာမည် အသစ် ရိုက်ထည့်ပါ:", oldName);
+      if (updatedRaw === null) return;
+      const newName = updatedRaw.trim();
+      if (!newName) { showToast("Genre နာမည် အလွတ်ထား၍ မရပါ။"); return; }
+      state.genres[index] = newName;
+      state.comics = (state.comics || []).map(c => c.genre === oldName ? { ...c, genre: newName } : c);
+      await saveStateToDB();
+      initGenreSelects(); renderAdminGenres(); renderAdminComics(); renderHome();
+      showToast(`"${oldName}" ကို "${newName}" ဟု ပြင်ပြီးပါပြီ။`);
+    }
+
+    async function deleteCustomGenre(index) {
+      const genres = getGenresList();
+      const targetName = genres[index];
+      if (!targetName || genres.length <= 1) { showToast("အနည်းဆုံး Genre တစ်ခု ကျန်ရှိရပါမည်။"); return; }
+      const nextGenres = genres.filter((_, i) => i !== index);
+      state.genres = nextGenres;
+      state.comics = (state.comics || []).map(c => c.genre === targetName ? { ...c, genre: nextGenres[0] } : c);
+      await saveStateToDB();
+      initGenreSelects(); renderAdminGenres(); renderAdminComics(); renderHome();
+      showToast(`"${targetName}" Genre ဖျက်ပြီးပါပြီ။`);
+    }
+
+    async function resetGenresToDefault() {
+      const defaults = [...DEFAULT_GENRES];
+      state.genres = defaults;
+      state.comics = (state.comics || []).map(c => defaults.includes(c.genre) ? c : { ...c, genre: defaults[0] });
+      await saveStateToDB();
+      initGenreSelects(); renderAdminGenres(); renderAdminComics(); renderHome();
+      showToast("Genre များကို မူလအတိုင်း ပြန်ထားပြီးပါပြီ။");
+    }
+
+    function renderUserSelect() {
+      const sel = document.getElementById("active-user-select");
+      if (!sel) return;
+      const users = Object.keys(state.users);
+      if (!state.users[state.currentUser]) state.currentUser = users[0] || "member01";
+      sel.innerHTML = users.map(u => {
+        const usr = state.users[u];
+        const active = isUserPaidActive(usr);
+        const expText = usr.expiresAt ? ` · ${formatExpiry(usr.expiresAt)} ထိ` : "";
+        return `<option value="${escapeAttr(u)}" ${state.currentUser === u ? "selected" : ""}>${escapeHtml(u)}${active ? ` [PAID UNLOCKED${expText}]` : " [FREE]"}</option>`;
+      }).join("");
+      const slipUserInput = document.getElementById("slip-user");
+      if (slipUserInput) slipUserInput.value = state.currentUser;
+    }
+
+    async function switchUser(username) {
+      state.currentUser = username;
+      await saveStateToDB();
+      renderUserSelect(); renderHome(); renderMySlips();
+      const detailSection = document.getElementById("view-comic");
+      if (detailSection && !detailSection.classList.contains("hidden") && state.selectedComicId) {
+        await openComic(state.selectedComicId);
+      }
+      showToast("Account ပြောင်းလဲပြီးပါပြီ: " + username);
+    }
+
+    function setView(viewName) {
+      if (viewName === "admin" && !isAdminUnlocked) {
+        openAdminPinModal("slips");
+        return;
+      }
+
+      ["home", "comic", "payment", "admin"].forEach(v => {
+        const sec = document.getElementById("view-" + v);
+        if (sec) sec.classList.toggle("hidden", v !== viewName);
+        const navBtn = document.getElementById("nav-" + v);
+        if (navBtn) navBtn.classList.toggle("btn-active", v === viewName);
+      });
+
+      if (viewName === "home") renderHome();
+      if (viewName === "payment") { renderPlansAndMethods(); populatePlanSelect(); renderMySlips(); }
+      if (viewName === "admin") {
+        syncPaymentForm(); renderAdminGenres(); refreshChapterComicSelector(false);
+        resetChapterUploadMode(); renderAdminSlips(); renderAdminComics(); renderAdminChapters();
+      }
+    }
+
+    function setAdminTab(tab) {
+      if (!isAdminUnlocked) {
+        openAdminPinModal(tab);
+        return;
+      }
+      ["slips", "payset", "comics"].forEach(t => {
+        const panel = document.getElementById("admin-tab-" + t);
+        const btn = document.getElementById("tab-" + t);
+        if (panel) panel.classList.toggle("hidden", t !== tab);
+        if (btn) btn.classList.toggle("active", t === tab);
+      });
+      if (tab === "payset") renderAdminGenres();
+      if (tab === "comics") { initGenreSelects(); refreshChapterComicSelector(false); resetChapterUploadMode(); renderAdminChapters(); }
+    }
+
+    function sortComicsWith18PlusPriority(list) {
+      return [...list].sort((a, b) => {
+        const aPaid18 = (a.access === "PAID" && a.genre === "18+") ? 0 : 1;
+        const bPaid18 = (b.access === "PAID" && b.genre === "18+") ? 0 : 1;
+        if (aPaid18 !== bPaid18) return aPaid18 - bPaid18;
+        const aIs18 = a.genre === "18+" ? 0 : 1;
+        const bIs18 = b.genre === "18+" ? 0 : 1;
+        return aIs18 - bIs18;
+      });
+    }
+
+    function renderHome() {
+      const grid = document.getElementById("comic-grid");
+      if (!grid) return;
+      const q = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
+      const access = document.getElementById("access-filter")?.value || "ALL";
+      const genre = document.getElementById("genre-filter")?.value || "ALL";
+      const m1Price = getPlanPrice("M1");
+
+      let filtered = (state.comics || []).filter(c => {
+        const matchText = !q || String(c.title || "").toLowerCase().includes(q);
+        const matchAccess = access === "ALL" || c.access === access;
+        const matchGenre = genre === "ALL" || c.genre === genre;
+        return matchText && matchAccess && matchGenre;
+      });
+      filtered = sortComicsWith18PlusPriority(filtered);
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="panel-box col-span-full text-sm text-[#a6b4db]">သက်ဆိုင်ရာ Comic မရှိသေးပါ။ Admin Panel မှ အသစ်ထည့်နိုင်ပါသည်။</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(c => {
+        const isPaid = c.access === "PAID";
+        const is18 = c.genre === "18+";
+        const priceVal = Number(c.price || m1Price);
+        const firstPage = (c.chapters || []).find(ch => (ch.pages || []).length > 0)?.pages?.[0] || "";
+        const imgSrc = c.cover || firstPage || "";
+        const coverHtml = imgSrc ? `<img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(c.title)}" />` : `<span>${escapeHtml(c.genre)} · ${escapeHtml(c.access)}</span>`;
+
+        return `
+          <div class="comic-card">
+            <div class="cover-box cursor-pointer" onclick="openComic('${escapeAttr(c.id)}')">${coverHtml}</div>
+            <div class="p-3 flex flex-col gap-2 flex-1">
+              <div class="flex gap-1.5 flex-wrap">
+                <span class="badge ${isPaid ? "badge-paid" : "badge-free"}">${escapeHtml(c.access)}${isPaid ? ` (${priceVal.toLocaleString()} Ks/လ)` : ""}</span>
+                ${is18 ? `<span class="badge badge-adult">18+ ဦးစားပေး</span>` : ""}
+                <span class="badge badge-genre">${escapeHtml(c.genre)}</span>
+              </div>
+              <h3 class="font-bold text-base m-0 text-white">${escapeHtml(c.title)}</h3>
+              <div class="text-xs text-[#a6b4db]">Chapters: ${(c.chapters || []).length} ခု</div>
+              <div class="mt-auto pt-1 flex gap-2 flex-wrap">
+                <button class="btn btn-primary text-xs sm:text-sm" onclick="openComic('${escapeAttr(c.id)}')">ဖတ်ရန်</button>
+                ${isPaid ? `<button class="btn btn-warn text-xs sm:text-sm" onclick="setView('payment')">ပြေစာပို့ရန်</button>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function canReadComic(comic) {
+      if (!comic || comic.access !== "PAID") return true;
+      return isUserPaidActive(state.users[state.currentUser]);
+    }
+
+    function isChapterLocked(comic, ch, unlocked) {
+      if (!comic || !ch) return false;
+      return comic.access === "PAID" && ch.access !== "FREE" && !unlocked;
+    }
+
+    async function openComic(comicId) {
+      const comic = (state.comics || []).find(c => c.id === comicId);
+      if (!comic) return;
+      state.selectedComicId = comicId;
+      await saveStateToDB();
+      setView("comic");
+      const unlocked = canReadComic(comic);
+      const user = state.users[state.currentUser];
+      const box = document.getElementById("comic-detail-box");
+      if (!box) return;
+
+      const chaptersHtml = (comic.chapters || []).length
+        ? comic.chapters.map((ch, i) => {
+            const chLocked = isChapterLocked(comic, ch, unlocked);
+            return `
+              <div class="list-row">
+                <div>
+                  <b class="text-white">${escapeHtml(ch.title || `Chapter ${i + 1}`)}</b>
+                  <div class="text-xs text-[#a6b4db]">Pages: ${(ch.pages || []).length} ပုံ · ${chLocked ? "Locked (Paid)" : "ဖတ်နိုင်သည်"}</div>
+                </div>
+                <button class="btn ${chLocked ? "btn-warn" : "btn-primary"}" onclick="${chLocked ? "setView('payment')" : `openManhwaChapter('${escapeAttr(comic.id)}', '${escapeAttr(ch.id)}', true)`}">
+                  ${chLocked ? "ပြေစာပို့ပြီး Unlock လုပ်ရန်" : "ဖတ်ရန်"}
+                </button>
+              </div>
+            `;
+          }).join("")
+        : `<p class="text-xs text-[#a6b4db]">Chapter မရှိသေးပါ။</p>`;
+
+      box.innerHTML = `
+        <div class="flex gap-4 flex-wrap items-start">
+          ${comic.cover ? `<img src="${escapeAttr(comic.cover)}" class="w-32 max-h-44 rounded-xl border border-white/15 object-cover" alt="${escapeAttr(comic.title)}" />` : ""}
+          <div class="flex-1 min-w-[200px]">
+            <div class="flex gap-1.5 flex-wrap mb-2">
+              <span class="badge ${comic.access === "PAID" ? "badge-paid" : "badge-free"}">${escapeHtml(comic.access)}</span>
+              ${comic.genre === "18+" ? `<span class="badge badge-adult">18+</span>` : ""}
+              <span class="badge badge-genre">${escapeHtml(comic.genre)}</span>
+            </div>
+            <h2 class="text-xl font-bold m-0 mb-2">${escapeHtml(comic.title)}</h2>
+            ${!unlocked ? `
+              <div class="list-row !border-amber-500/50">
+                <div><b class="text-sm">Paid Comic (၁ လ ${getPlanPrice("M1").toLocaleString()} Ks မှ စတင်)</b></div>
+                <button class="btn btn-warn" onclick="setView('payment')">ပြေစာပို့ရန်</button>
+              </div>
+            ` : `<p class="text-xs text-[#86efac] m-0">✓ Paid ဖတ်ရှုခွင့် ပွင့်နေပါသည်${user?.expiresAt ? ` (${formatExpiry(user.expiresAt)} ထိ)` : ""}။</p>`}
+          </div>
+        </div>
+        <h3 class="text-base font-bold mt-4 mb-2">Chapters (${(comic.chapters || []).length} ခု)</h3>
+        ${chaptersHtml}
+      `;
+    }
+
+    function updateManhwaProgress() {
+      const overlay = document.getElementById("manhwa-reader-overlay");
+      if (!overlay || overlay.classList.contains("hidden")) return;
+      const maxScroll = Math.max(1, overlay.scrollHeight - overlay.clientHeight);
+      const pct = Math.min(100, Math.max(0, Math.round((overlay.scrollTop / maxScroll) * 100)));
+      const fill = document.getElementById("manhwa-progress-fill");
+      const label = document.getElementById("manhwa-scroll-percent");
+      if (fill) fill.style.width = `${pct}%`;
+      if (label) label.textContent = `${pct}%`;
+    }
+
+    function setManhwaHudVisible(visible) {
+      manhwaHudVisible = Boolean(visible);
+      document.getElementById("manhwa-hud-top")?.classList.toggle("manhwa-hud-hidden-top", !manhwaHudVisible);
+      document.getElementById("manhwa-hud-bottom")?.classList.toggle("manhwa-hud-hidden-bottom", !manhwaHudVisible);
+    }
+
+    function handleManhwaStripTap(event) {
+      if (manhwaTouchMoved) { manhwaTouchMoved = false; return; }
+      const overlay = document.getElementById("manhwa-reader-overlay");
+      if (!overlay) return;
+      const rect = overlay.getBoundingClientRect();
+      const relY = (event.clientY - rect.top) / Math.max(1, rect.height);
+      if (relY >= 0.2 && relY <= 0.8) setManhwaHudVisible(!manhwaHudVisible);
+      else setManhwaHudVisible(true);
+    }
+
+    async function toggleManhwaFullscreen(event) {
+      if (event) event.stopPropagation();
+      const overlay = document.getElementById("manhwa-reader-overlay");
+      try {
+        if (!document.fullscreenElement) await (overlay?.requestFullscreen ? overlay.requestFullscreen() : document.documentElement.requestFullscreen());
+        else if (document.exitFullscreen) await document.exitFullscreen();
+      } catch (err) { showToast("ဤ Browser တွင် Fullscreen ခွင့်မပြုပါ။"); }
+      syncFullscreenButtonLabel();
+    }
+
+    function syncFullscreenButtonLabel() {
+      const btn = document.getElementById("manhwa-fullscreen-btn");
+      if (btn) btn.textContent = document.fullscreenElement ? "✕ Exit Full" : "⛶ Fullscreen";
+    }
+
+    async function closeManhwaReader(event) {
+      if (event) event.stopPropagation();
+      const overlay = document.getElementById("manhwa-reader-overlay");
+      if (document.fullscreenElement && document.exitFullscreen) { try { await document.exitFullscreen(); } catch (err) {} }
+      if (overlay) { overlay.classList.add("hidden"); overlay.scrollTop = 0; }
+      setManhwaHudVisible(true);
+      syncFullscreenButtonLabel();
+      if (state.selectedComicId) await openComic(state.selectedComicId);
+    }
+
+    async function openManhwaChapter(comicId, chapterId, resetScroll = true) {
+      const comic = (state.comics || []).find(c => c.id === comicId);
+      const chapters = comic?.chapters || [];
+      const idx = chapters.findIndex(x => x.id === chapterId);
+      const ch = idx !== -1 ? chapters[idx] : null;
+      if (!comic || !ch) return;
+      const unlocked = canReadComic(comic);
+      if (isChapterLocked(comic, ch, unlocked)) { setView("payment"); return; }
+
+      state.selectedComicId = comic.id;
+      state.activeChapterId = ch.id;
+      await saveStateToDB();
+
+      const overlay = document.getElementById("manhwa-reader-overlay");
+      const strip = document.getElementById("manhwa-strip");
+      const pages = (ch.pages || []).filter(p => typeof p === "string" && p.trim().length > 0);
+      const chName = ch.title || `Chapter ${idx + 1}`;
+
+      document.getElementById("manhwa-comic-title").textContent = comic.title;
+      document.getElementById("manhwa-chapter-meta").textContent = `${chName} · ${pages.length} ပုံ`;
+
+      const prevCh = idx > 0 ? chapters[idx - 1] : null;
+      const nextCh = idx < chapters.length - 1 ? chapters[idx + 1] : null;
+      const prevBtn = document.getElementById("manhwa-prev-btn");
+      const nextBtn = document.getElementById("manhwa-next-btn");
+      const sel = document.getElementById("manhwa-chapter-select");
+
+      if (prevBtn) {
+        prevBtn.disabled = !prevCh || isChapterLocked(comic, prevCh, unlocked);
+        prevBtn.onclick = (e) => { e.stopPropagation(); if (prevCh) openManhwaChapter(comic.id, prevCh.id, true); };
+      }
+      if (nextBtn) {
+        nextBtn.disabled = !nextCh || isChapterLocked(comic, nextCh, unlocked);
+        nextBtn.onclick = (e) => { e.stopPropagation(); if (nextCh) openManhwaChapter(comic.id, nextCh.id, true); };
+      }
+      if (sel) {
+        sel.innerHTML = chapters.map((item, i) => `<option value="${escapeAttr(item.id)}" ${item.id === ch.id ? "selected" : ""}>${escapeHtml(item.title || `Chapter ${i + 1}`)}</option>`).join("");
+        sel.onclick = (e) => e.stopPropagation();
+        sel.onchange = (e) => { e.stopPropagation(); openManhwaChapter(comic.id, e.target.value, true); };
+      }
+      if (strip) {
+        strip.innerHTML = pages.length
+          ? pages.map((url, pIdx) => `<img src="${escapeAttr(url)}" alt="${escapeAttr(chName)} - Page ${pIdx + 1}" loading="${pIdx < 3 ? "eager" : "lazy"}" decoding="async" />`).join("")
+          : `<div class="p-8 text-center text-sm text-[#a6b4db]" style="line-height:1.5;font-size:0.9rem;">ဤ Chapter ထဲတွင် ပုံမရှိသေးပါ။</div>`;
+      }
+      if (overlay) { overlay.classList.remove("hidden"); if (resetScroll) overlay.scrollTop = 0; }
+      setManhwaHudVisible(true);
+      syncFullscreenButtonLabel();
+      updateManhwaProgress();
+    }
+
+    function populatePlanSelect() {
+      const sel = document.getElementById("slip-plan");
+      if (!sel) return;
+      sel.innerHTML = PLAN_DEFS.map(p => `<option value="${p.key}">${p.label} — ${getPlanPrice(p.key).toLocaleString()} Ks (${p.days} ရက်)</option>`).join("");
+      applyPlanAmount();
+    }
+
+    function applyPlanAmount() {
+      const key = document.getElementById("slip-plan")?.value || "M1";
+      const amtEl = document.getElementById("slip-amount");
+      if (amtEl) amtEl.value = getPlanPrice(key);
+    }
+
+    function renderPlansAndMethods() {
+      const m1Price = getPlanPrice("M1");
+      const plansBox = document.getElementById("plans-display");
+      if (plansBox) {
+        plansBox.innerHTML = PLAN_DEFS.map(p => {
+          const price = getPlanPrice(p.key);
+          const saved = Math.max(0, m1Price * p.months - price);
+          return `
+            <div class="comic-card p-3">
+              <div class="mb-1.5"><span class="badge ${saved > 0 ? "badge-adult" : "badge-paid"}">${escapeHtml(p.label)} (${p.days} ရက်)</span></div>
+              <h3 class="font-extrabold text-lg m-0 mb-1">${price.toLocaleString()} MMK</h3>
+              <div class="text-xs text-[#a6b4db]">၁ လ ~${Math.round(price / p.months).toLocaleString()} Ks</div>
+            </div>
+          `;
+        }).join("");
+      }
+      const box = document.getElementById("payment-methods-display");
+      if (!box) return;
+      box.innerHTML = ["KPay", "WavePay", "AYA Pay"].map(k => {
+        const m = state.paymentSettings[k] || {};
+        return `<div class="comic-card p-3"><div class="mb-1.5"><span class="badge badge-paid">${escapeHtml(k)}</span></div><h3 class="font-bold text-base m-0 mb-1">${escapeHtml(m.name || "Comic Box MM")}</h3><div class="text-xs text-white mb-1"><b>Phone:</b> ${escapeHtml(m.phone || "-")}</div><div class="text-xs text-[#a6b4db]">${escapeHtml(m.note || "")}</div></div>`;
+      }).join("");
+    }
+
+    function compressImageFile(file, maxWidth = 860, quality = 0.72) {
+      return new Promise((resolve) => {
+        if (!file) { resolve(""); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const srcData = typeof reader.result === "string" ? reader.result : "";
+          if (!srcData) { resolve(""); return; }
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width || maxWidth, h = img.height || maxWidth;
+            if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, w); canvas.height = Math.max(1, h);
+            canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = () => resolve(srcData);
+          img.src = srcData;
+        };
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleLogoFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      draftLogoImage = await compressImageFile(file, 360, 0.85);
+      const preview = document.getElementById("set-logo-preview");
+      if (preview && draftLogoImage) { preview.src = draftLogoImage; preview.classList.remove("hidden"); }
+    }
+
+    function clearLogoImage() {
+      draftLogoImage = "";
+      if (document.getElementById("set-logo-file")) document.getElementById("set-logo-file").value = "";
+      const preview = document.getElementById("set-logo-preview");
+      if (preview) { preview.src = ""; preview.classList.add("hidden"); }
+    }
+
+    async function handleCoverFile(event) {
+      const file = event.target.files?.[0];
+      const preview = document.getElementById("c-cover-preview");
+      if (!file) { draftCoverImage = ""; if (preview) preview.classList.add("hidden"); return; }
+      draftCoverImage = await compressImageFile(file, 640, 0.78);
+      if (preview && draftCoverImage) { preview.src = draftCoverImage; preview.classList.remove("hidden"); }
+    }
+
+    async function handleChapterFiles(event) {
+      const files = Array.from(event.target.files || []);
+      const statusEl = document.getElementById("ch-files-status");
+      uploadedChapterImages = [];
+      if (!files.length) { if (statusEl) statusEl.textContent = "ရွေးထားသော ပုံ: 0 ပုံ"; return; }
+      isCompressingChapter = true;
+      const compressed = [];
+      for (let i = 0; i < files.length; i++) {
+        if (statusEl) statusEl.textContent = `ပုံ ပြင်ဆင်နေပါသည် (${i + 1} / ${files.length})...`;
+        const dataUrl = await compressImageFile(files[i], 860, 0.72);
+        if (dataUrl) compressed.push(dataUrl);
+      }
+      uploadedChapterImages = compressed;
+      isCompressingChapter = false;
+      if (statusEl) statusEl.textContent = `ရွေးထားသော ပုံ: ${uploadedChapterImages.length} ပုံ အသင့်ဖြစ်ပါပြီ`;
+    }
+
+    async function previewSlip(event) {
+      const file = event.target.files?.[0];
+      const img = document.getElementById("slip-preview-img");
+      if (!file) { state.currentSlipDataUrl = ""; if (img) img.classList.add("hidden"); return; }
+      state.currentSlipDataUrl = await compressImageFile(file, 720, 0.75);
+      if (img && state.currentSlipDataUrl) { img.src = state.currentSlipDataUrl; img.classList.remove("hidden"); }
+    }
+
+    async function submitPaymentSlip() {
+      const username = (document.getElementById("slip-user")?.value || state.currentUser || "member01").trim();
+      const planKey = document.getElementById("slip-plan")?.value || "M1";
+      const pDef = getPlanDef(planKey);
+      const method = document.getElementById("slip-method")?.value || "KPay";
+      const amount = document.getElementById("slip-amount")?.value || getPlanPrice(planKey);
+      const note = (document.getElementById("slip-note")?.value || "").trim();
+
+      if (!state.currentSlipDataUrl) { showToast("ပြေစာ / Screenshot ပုံကို အရင် ရွေးချယ်ပေးပါ။"); return; }
+      const slipImgUrl = await uploadImageToStorage(state.currentSlipDataUrl, "slips");
+
+      if (!state.users[username]) state.users[username] = { username, paidUnlocked: false, expiresAt: null, planLabel: "" };
+      state.currentUser = username;
+
+      state.paymentSlips.unshift({
+        id: "slip_" + Date.now(),
+        username,
+        plan: planKey,
+        days: pDef.days,
+        planLabel: `${pDef.label} (${pDef.days} ရက်)`,
+        method,
+        amount: Number(amount),
+        note,
+        image: slipImgUrl,
+        status: "PENDING",
+        createdAt: new Date().toLocaleString()
+      });
+
+      state.currentSlipDataUrl = "";
+      if (document.getElementById("slip-file")) document.getElementById("slip-file").value = "";
+      if (document.getElementById("slip-note")) document.getElementById("slip-note").value = "";
+      if (document.getElementById("slip-preview-img")) document.getElementById("slip-preview-img").classList.add("hidden");
+
+      await saveStateToDB();
+      renderUserSelect(); renderMySlips();
+      showToast("ပြေစာ ပို့ပြီးပါပြီ။");
+    }
+
+    function renderMySlips() {
+      const box = document.getElementById("my-slips-list");
+      if (!box) return;
+      const mine = (state.paymentSlips || []).filter(s => s.username === state.currentUser);
+      if (!mine.length) { box.innerHTML = `<p class="text-xs text-[#a6b4db]">ပို့ထားသော ပြေစာ မရှိသေးပါ။</p>`; return; }
+      box.innerHTML = mine.map(s => `
+        <div class="list-row">
+          <div>
+            <b>${escapeHtml(s.planLabel || "၁ လ")}</b> · <b>${escapeHtml(s.method)}</b> · ${Number(s.amount).toLocaleString()} Ks ·
+            <span class="badge ${s.status === "APPROVED" ? "badge-free" : s.status === "REJECTED" ? "badge-adult" : "badge-paid"}">${escapeHtml(s.status)}</span>
+            <div class="text-xs text-[#a6b4db] mt-1">${escapeHtml(s.note || "")} · ${escapeHtml(s.createdAt)}</div>
+            ${s.image ? `<img src="${escapeAttr(s.image)}" class="max-w-[200px] max-h-[240px] rounded-lg border border-white/15 mt-2" alt="Slip" />` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderAdminSlips() {
+      const box = document.getElementById("admin-slips-list");
+      if (!box) return;
+      if (!(state.paymentSlips || []).length) { box.innerHTML = `<p class="text-xs text-[#a6b4db]">စစ်ဆေးရန် ပြေစာ မရှိသေးပါ။</p>`; return; }
+      box.innerHTML = state.paymentSlips.map(s => `
+        <div class="list-row">
+          <div>
+            <b>User: ${escapeHtml(s.username)}</b> · <b>${escapeHtml(s.planLabel || "၁ လ")}</b> · <b>${escapeHtml(s.method)}</b> · ${Number(s.amount).toLocaleString()} Ks
+            <span class="badge ${s.status === "APPROVED" ? "badge-free" : s.status === "REJECTED" ? "badge-adult" : "badge-paid"}">${escapeHtml(s.status)}</span>
+            <div class="text-xs text-[#a6b4db] mt-1">မှတ်ချက်: ${escapeHtml(s.note || "-")} · ${escapeHtml(s.createdAt)}</div>
+            ${s.image ? `<img src="${escapeAttr(s.image)}" class="max-w-[200px] max-h-[240px] rounded-lg border border-white/15 mt-2" alt="Payment Slip" />` : ""}
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button class="btn btn-success" onclick="reviewSlip('${escapeAttr(s.id)}', 'APPROVED')">Approve</button>
+            <button class="btn btn-danger" onclick="reviewSlip('${escapeAttr(s.id)}', 'REJECTED')">Reject</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function reviewSlip(slipId, decision) {
+      const slip = (state.paymentSlips || []).find(s => s.id === slipId);
+      if (!slip) return;
+      slip.status = decision;
+      if (!state.users[slip.username]) state.users[slip.username] = { username: slip.username, paidUnlocked: false, expiresAt: null, planLabel: "" };
+      const usr = state.users[slip.username];
+      if (decision === "APPROVED") {
+        const days = Number(slip.days || getPlanDef(slip.plan).days || 30);
+        const baseTime = isUserPaidActive(usr) && usr.expiresAt ? Number(usr.expiresAt) : Date.now();
+        usr.paidUnlocked = true;
+        usr.expiresAt = baseTime + days * 86400000;
+        usr.planLabel = slip.planLabel || `${days} ရက်`;
+      } else if (decision === "REJECTED") {
+        const hasOther = state.paymentSlips.some(x => x.username === slip.username && x.id !== slip.id && x.status === "APPROVED");
+        if (!hasOther) { usr.paidUnlocked = false; usr.expiresAt = null; usr.planLabel = ""; }
+      }
+      await saveStateToDB();
+      renderUserSelect(); renderAdminSlips(); renderMySlips(); renderHome();
+      showToast(`${slip.username} ၏ ပြေစာကို ${decision} လုပ်ပြီးပါပြီ။`);
+    }
+
+    function syncPaymentForm() {
+      const ps = state.paymentSettings;
+      if (document.getElementById("set-logo-text")) document.getElementById("set-logo-text").value = state.logo?.text || "COMIC BOX MM";
+      draftLogoImage = state.logo?.image || "";
+      const preview = document.getElementById("set-logo-preview");
+      if (preview) {
+        if (draftLogoImage) { preview.src = draftLogoImage; preview.classList.remove("hidden"); }
+        else { preview.src = ""; preview.classList.add("hidden"); }
+      }
+      document.getElementById("set-p-1m").value = getPlanPrice("M1");
+      document.getElementById("set-p-2m").value = getPlanPrice("M2");
+      document.getElementById("set-p-3m").value = getPlanPrice("M3");
+      document.getElementById("set-p-6m").value = getPlanPrice("M6");
+      document.getElementById("set-p-1y").value = getPlanPrice("Y1");
+      document.getElementById("set-kpay-name").value = ps.KPay.name || "";
+      document.getElementById("set-kpay-phone").value = ps.KPay.phone || "";
+      document.getElementById("set-kpay-note").value = ps.KPay.note || "";
+      document.getElementById("set-wave-name").value = ps.WavePay.name || "";
+      document.getElementById("set-wave-phone").value = ps.WavePay.phone || "";
+      document.getElementById("set-wave-note").value = ps.WavePay.note || "";
+      document.getElementById("set-aya-name").value = ps["AYA Pay"].name || "";
+      document.getElementById("set-aya-phone").value = ps["AYA Pay"].phone || "";
+      document.getElementById("set-aya-note").value = ps["AYA Pay"].note || "";
+    }
+
+    async function savePaymentSettings() {
+      const logoUrl = draftLogoImage ? await uploadImageToStorage(draftLogoImage, "logo") : "";
+      state.logo = { text: (document.getElementById("set-logo-text")?.value || "COMIC BOX MM").trim() || "COMIC BOX MM", image: logoUrl };
+      state.planPrices = {
+        M1: Number(document.getElementById("set-p-1m").value || 3000),
+        M2: Number(document.getElementById("set-p-2m").value || 6000),
+        M3: Number(document.getElementById("set-p-3m").value || 7500),
+        M6: Number(document.getElementById("set-p-6m").value || 15000),
+        Y1: Number(document.getElementById("set-p-1y").value || 25000)
+      };
+      state.paymentSettings = {
+        KPay: { name: document.getElementById("set-kpay-name").value.trim(), phone: document.getElementById("set-kpay-phone").value.trim(), note: document.getElementById("set-kpay-note").value.trim() },
+        WavePay: { name: document.getElementById("set-wave-name").value.trim(), phone: document.getElementById("set-wave-phone").value.trim(), note: document.getElementById("set-wave-note").value.trim() },
+        "AYA Pay": { name: document.getElementById("set-aya-name").value.trim(), phone: document.getElementById("set-aya-phone").value.trim(), note: document.getElementById("set-aya-note").value.trim() }
+      };
+      await saveStateToDB();
+      renderBrandLogo(); renderPlansAndMethods(); populatePlanSelect(); renderHome();
+      showToast("Settings သိမ်းပြီးပါပြီ။");
+    }
+
+    function ensureValidComicsList() {
+      const normalized = normalizeComics(state.comics);
+      state.comics = normalized.length ? normalized : normalizeComics(defaultState.comics);
+      return state.comics;
+    }
+
+    function populateComicSelects() {
+      const sel = document.getElementById("ch-comic-select");
+      const hintEl = document.getElementById("ch-comic-count-hint");
+      if (!sel) return;
+      const comics = ensureValidComicsList();
+      const currentVal = sel.value || state.selectedComicId || "";
+      sel.innerHTML = comics.map((c, idx) => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.title || `Comic ${idx + 1}`)} (${c.access} · ${escapeHtml(c.genre)} · ${(c.chapters || []).length} Ch)</option>`).join("");
+      const matched = comics.find(c => String(c.id) === String(currentVal));
+      sel.value = matched ? matched.id : comics[0].id;
+      if (hintEl) hintEl.textContent = `ရွေးချယ်နိုင်သော Comic စုစုပေါင်း: ${comics.length} ခု`;
+      populateTargetChapterSelect();
+      updateChapterHelperUI();
+    }
+
+    function refreshChapterComicSelector(notify = false) {
+      populateComicSelects();
+      renderAdminChapters();
+      if (notify) showToast(`Comic စာရင်း ပြန်ညှိပြီးပါပြီ (${(state.comics || []).length} ခု)။`);
+    }
+
+    function populateTargetChapterSelect() {
+      const comicId = document.getElementById("ch-comic-select")?.value;
+      const comic = ensureValidComicsList().find(c => c.id === comicId) || state.comics[0];
+      const targetSel = document.getElementById("ch-target-select");
+      if (!targetSel) return;
+      const chapters = normalizeChapters(comic?.chapters || []);
+      if (comic) comic.chapters = chapters;
+      if (!chapters.length) { targetSel.innerHTML = `<option value="">Chapter မရှိသေးပါ</option>`; return; }
+      targetSel.innerHTML = chapters.map((ch, idx) => `<option value="${escapeAttr(ch.id)}">${escapeHtml(ch.title || `Chapter ${idx + 1}`)} (${(ch.pages || []).length} ပုံ)</option>`).join("");
+      targetSel.value = chapters[chapters.length - 1].id;
+    }
+
+    function updateChapterHelperUI() {
+      const comicId = document.getElementById("ch-comic-select")?.value;
+      const comic = (state.comics || []).find(c => c.id === comicId);
+      const modeSel = document.getElementById("ch-mode");
+      const btn = document.getElementById("btn-add-chapter");
+      const badge = document.getElementById("ch-mode-badge");
+      const hint = document.getElementById("ch-next-hint");
+      const titleInput = document.getElementById("ch-title");
+      if (!modeSel || !btn || !titleInput) return;
+
+      const nextNum = (comic?.chapters?.length || 0) + 1;
+      titleInput.placeholder = `ဥပမာ - Chapter ${nextNum}`;
+
+      if (modeSel.value === "APPEND") {
+        document.getElementById("ch-new-title-wrap")?.classList.add("hidden");
+        document.getElementById("ch-target-wrap")?.classList.remove("hidden");
+        btn.textContent = "ရွေးထားသော Chapter ထဲ ပုံထပ်ပေါင်းမည်";
+        if (badge) { badge.className = "badge badge-paid"; badge.textContent = "Mode: ရှိပြီးသား Chapter ထဲ ပေါင်းမည်"; }
+        if (hint) hint.textContent = "ရွေးထားသော Chapter ထဲသို့ ပုံများ ထပ်ပေါင်းပါမည်။";
+      } else {
+        modeSel.value = "NEW";
+        document.getElementById("ch-new-title-wrap")?.classList.remove("hidden");
+        document.getElementById("ch-target-wrap")?.classList.add("hidden");
+        btn.textContent = `Chapter ${nextNum} (အသစ်) တင်မည်`;
+        if (badge) { badge.className = "badge badge-free"; badge.textContent = "Mode: Chapter အသစ် (NEW)"; }
+        if (hint) hint.textContent = `✓ "${titleInput.value.trim() || `Chapter ${nextNum}`}" အသစ်အဖြစ် သိမ်းပါမည်။`;
+      }
+    }
+
+    function resetChapterUploadMode() {
+      const modeSel = document.getElementById("ch-mode");
+      if (modeSel) modeSel.value = "NEW";
+      populateTargetChapterSelect();
+      updateChapterHelperUI();
+    }
+
+    function onChapterComicChange() { resetChapterUploadMode(); renderAdminChapters(); }
+    function onChapterModeChange() { populateTargetChapterSelect(); updateChapterHelperUI(); }
+
+    async function saveComic() {
+      const id = document.getElementById("edit-comic-id")?.value || "";
+      const title = (document.getElementById("c-title")?.value || "").trim();
+      const access = document.getElementById("c-access")?.value || "FREE";
+      const genre = document.getElementById("c-genre")?.value || getGenresList()[0] || "18+";
+      const price = getPlanPrice("M1");
+      if (!title) { showToast("Comic Title နာမည် ထည့်ပေးပါ။"); return; }
+
+      let targetComic;
+      if (id) {
+        const idx = state.comics.findIndex(c => c.id === id);
+        if (idx === -1) return;
+        const prev = state.comics[idx];
+        targetComic = { ...prev, title, access, genre, price, cover: draftCoverImage || prev.cover || "", chapters: normalizeChapters(prev.chapters) };
+        state.comics[idx] = targetComic;
+      } else {
+        targetComic = { id: "c_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5), title, access, genre, price, cover: draftCoverImage || "", desc: "", chapters: [] };
+        state.comics.unshift(targetComic);
+      }
+
+      await syncComicToSupabase(targetComic);
+      await saveStateToDB();
+      resetComicForm(); populateComicSelects();
+      if (!id && document.getElementById("ch-comic-select")) document.getElementById("ch-comic-select").value = targetComic.id;
+      resetChapterUploadMode(); renderAdminComics(); renderAdminChapters(); renderHome();
+      showToast(id ? "Title ပြင်ဆင်ပြီးပါပြီ။" : "Title တင်ပြီးပါပြီ။");
+    }
+
+    function editComic(id) {
+      const c = (state.comics || []).find(x => x.id === id);
+      if (!c) return;
+      document.getElementById("edit-comic-id").value = c.id;
+      document.getElementById("c-title").value = c.title;
+      document.getElementById("c-access").value = c.access;
+      document.getElementById("c-genre").value = c.genre;
+      draftCoverImage = c.cover || "";
+      const preview = document.getElementById("c-cover-preview");
+      if (preview) {
+        if (draftCoverImage) { preview.src = draftCoverImage; preview.classList.remove("hidden"); }
+        else { preview.src = ""; preview.classList.add("hidden"); }
+      }
+      showToast("ပြင်ဆင်ရန် Form ထဲ ထည့်ပြီးပါပြီ။");
+    }
+
+    async function deleteComic(id) {
+      if (supabaseClient && isUuid(id)) {
+        try { await supabaseClient.from("comics").delete().eq("id", id); } catch (e) {}
+      }
+      state.comics = (state.comics || []).filter(c => c.id !== id);
+      await saveStateToDB();
+      populateComicSelects(); renderAdminComics(); renderAdminChapters(); renderHome();
+      showToast("Comic ဖျက်ပြီးပါပြီ။");
+    }
+
+    function resetComicForm() {
+      const genres = getGenresList();
+      document.getElementById("edit-comic-id").value = "";
+      document.getElementById("c-title").value = "";
+      document.getElementById("c-access").value = "FREE";
+      document.getElementById("c-genre").value = genres.includes("18+") ? "18+" : (genres[0] || "");
+      document.getElementById("c-cover-file").value = "";
+      draftCoverImage = "";
+      const preview = document.getElementById("c-cover-preview");
+      if (preview) { preview.src = ""; preview.classList.add("hidden"); }
+    }
+
+    async function addChapter() {
+      if (isCompressingChapter) { showToast("ပုံများ ပြင်ဆင်နေတုန်း ဖြစ်ပါသည်။"); return; }
+      const comics = ensureValidComicsList();
+      const comic = comics.find(c => c.id === document.getElementById("ch-comic-select")?.value) || comics[0];
+      if (!comic) { showToast("Comic မတွေ့ပါ။"); return; }
+      if (!uploadedChapterImages.length) { showToast("ဖုန်းထဲက ပုံကို အရင် ရွေးချယ်ပေးပါ။"); return; }
+
+      const mode = document.getElementById("ch-mode")?.value === "APPEND" ? "APPEND" : "NEW";
+      const existingChapters = normalizeChapters(comic.chapters);
+      const freshPages = uploadedChapterImages.slice();
+      const addedCount = freshPages.length;
+
+      if (mode === "APPEND") {
+        const targetIndex = existingChapters.findIndex(ch => ch.id === document.getElementById("ch-target-select")?.value);
+        if (targetIndex === -1) { showToast("ပုံထပ်ပေါင်းမည့် Chapter ကို ရွေးချယ်ပါ။"); return; }
+        existingChapters[targetIndex].pages = [...existingChapters[targetIndex].pages, ...freshPages];
+        comic.chapters = existingChapters;
+      } else {
+        const title = (document.getElementById("ch-title")?.value || "").trim() || `Chapter ${existingChapters.length + 1}`;
+        comic.chapters = [...existingChapters, { id: createUniqueChapterId(), title, access: "INHERIT", pages: freshPages }];
+      }
+
+      await syncComicToSupabase(comic);
+      await saveStateToDB();
+
+      uploadedChapterImages = [];
+      document.getElementById("ch-files").value = "";
+      document.getElementById("ch-files-status").textContent = "ရွေးထားသော ပုံ: 0 ပုံ";
+      if (document.getElementById("ch-title")) document.getElementById("ch-title").value = "";
+      resetChapterUploadMode(); renderAdminChapters(); renderAdminComics(); renderHome();
+      showToast(`Chapter (${addedCount} ပုံ) တင်ပြီးပါပြီ။`);
+    }
+
+    async function deleteChapter(comicId, chapterId) {
+      const comic = (state.comics || []).find(c => c.id === comicId);
+      if (!comic) return;
+      if (supabaseClient && isUuid(chapterId)) {
+        try { await supabaseClient.from("chapters").delete().eq("id", chapterId); } catch (e) {}
+      }
+      comic.chapters = (comic.chapters || []).filter(ch => ch.id !== chapterId);
+      await saveStateToDB();
+      resetChapterUploadMode(); renderAdminChapters(); renderAdminComics(); renderHome();
+      showToast("Chapter ဖျက်ပြီးပါပြီ။");
+    }
+
+    function renderAdminChapters() {
+      const comic = (state.comics || []).find(c => c.id === document.getElementById("ch-comic-select")?.value);
+      const box = document.getElementById("admin-chapters-list");
+      if (!box) return;
+      if (!comic || !(comic.chapters || []).length) { box.innerHTML = `<p class="text-xs text-[#a6b4db]">Chapter မရှိသေးပါ။</p>`; return; }
+      box.innerHTML = comic.chapters.map((ch, idx) => `
+        <div class="list-row">
+          <div><b>#${idx + 1} · ${escapeHtml(ch.title)}</b> · <span class="text-xs text-[#a6b4db]">${(ch.pages || []).length} pages</span></div>
+          <button class="btn btn-danger text-xs" onclick="deleteChapter('${escapeAttr(comic.id)}', '${escapeAttr(ch.id)}')">ဖျက်ရန်</button>
+        </div>
+      `).join("");
+    }
+
+    function renderAdminComics() {
+      const box = document.getElementById("admin-comics-list");
+      if (!box) return;
+      const sorted = sortComicsWith18PlusPriority(state.comics || []);
+      box.innerHTML = sorted.map(c => `
+        <div class="list-row">
+          <div>
+            <b>${escapeHtml(c.title)}</b>
+            <span class="badge ${c.access === "PAID" ? "badge-paid" : "badge-free"}">${escapeHtml(c.access)}</span>
+            ${c.genre === "18+" ? `<span class="badge badge-adult">18+</span>` : ""}
+            <span class="badge badge-genre">${escapeHtml(c.genre)}</span>
+            <div class="text-xs text-[#a6b4db] mt-1">Chapters: ${(c.chapters || []).length} ခု${c.cover ? " · Title ပုံပါ" : ""}</div>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn text-xs" onclick="editComic('${escapeAttr(c.id)}')">ပြင်ရန်</button>
+            <button class="btn btn-danger text-xs" onclick="deleteComic('${escapeAttr(c.id)}')">ဖျက်ရန်</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function initApp() {
+      initSupabaseClient();
+      try { state = await loadStateFromDB(); } catch (err) { state = readFallbackStorage(); }
+
+      const cloudComics = await loadComicsFromSupabase();
+      if (Array.isArray(cloudComics) && cloudComics.length) {
+        state.comics = normalizeComics(cloudComics);
+        await saveStateToDB();
+      }
+
+      ensureValidComicsList();
+      getGenresList();
+      initGenreSelects();
+      populateComicSelects();
+      resetChapterUploadMode();
+      draftLogoImage = state.logo?.image || "";
+      renderBrandLogo();
+      renderUserSelect();
+      renderHome();
+
+      document.getElementById("ch-title")?.addEventListener("input", updateChapterHelperUI);
+
+      const manhwaOverlay = document.getElementById("manhwa-reader-overlay");
+      if (manhwaOverlay) {
+        manhwaOverlay.addEventListener("scroll", updateManhwaProgress, { passive: true });
+        manhwaOverlay.addEventListener("touchstart", (e) => {
+          manhwaTouchStartY = e.touches?.[0]?.clientY ?? null;
+          manhwaTouchMoved = false;
+        }, { passive: true });
+        manhwaOverlay.addEventListener("touchmove", (e) => {
+          const curY = e.touches?.[0]?.clientY ?? null;
+          if (manhwaTouchStartY !== null && curY !== null && Math.abs(curY - manhwaTouchStartY) > 10) {
+            manhwaTouchMoved = true;
+          }
+        }, { passive: true });
+      }
+
+      document.addEventListener("fullscreenchange", syncFullscreenButtonLabel);
+      document.addEventListener("keydown", (e) => {
+        const overlay = document.getElementById("manhwa-reader-overlay");
+        if (overlay && !overlay.classList.contains("hidden") && e.key === "Escape" && !document.fullscreenElement) {
+          closeManhwaReader();
+        }
+      });
+    }
+
+    if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", initApp);
+    else initApp();
+  </script>
+</body>
+</html>
